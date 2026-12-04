@@ -13,10 +13,14 @@ import {
   Star,
   MessageSquare,
   AlertCircle,
+  Bookmark,
+  BookmarkCheck,
 } from 'lucide-react';
+import { useReadingList } from '../context/ReadingListContext';
 
 export default function BookDetail() {
   const { id } = useParams();
+  const { addBook, removeBook, isInReadingList } = useReadingList();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -180,8 +184,8 @@ export default function BookDetail() {
                 <span>By {book.author}</span>
               </div>
 
-              {/* Availability Status Badge */}
-              <div className="pt-2">
+              {/* Availability Status Badge & Reading List Action */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <div
                   className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold ${
                     isAvailable
@@ -203,6 +207,28 @@ export default function BookDetail() {
                     </>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => (isInReadingList(book.id) ? removeBook(book.id) : addBook(book))}
+                  className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+                    isInReadingList(book.id)
+                      ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                  }`}
+                >
+                  {isInReadingList(book.id) ? (
+                    <>
+                      <BookmarkCheck className="w-4 h-4" />
+                      <span>Saved in Reading List</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-4 h-4" />
+                      <span>Add to Reading List</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Description */}
