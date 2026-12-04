@@ -9,6 +9,7 @@ import {
   LogOut,
   BookCheck,
   User,
+  ShieldCheck,
 } from 'lucide-react';
 import ReadingListContext from '../context/ReadingListContext';
 
@@ -108,6 +109,19 @@ export default function Navbar() {
             <CalendarClock className="w-4 h-4" />
             <span>Book a Space</span>
           </NavLink>
+
+          {auth.user?.role === 'LIBRARIAN' && (
+            <>
+              <NavLink to="/admin/borrow-requests" className={navLinkClass}>
+                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                <span>Admin Borrows</span>
+              </NavLink>
+              <NavLink to="/admin/bookings" className={navLinkClass}>
+                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                <span>Admin Bookings</span>
+              </NavLink>
+            </>
+          )}
 
           <div className="h-5 w-px bg-slate-200 mx-1 hidden sm:block" />
 

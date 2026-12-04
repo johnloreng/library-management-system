@@ -215,7 +215,59 @@ async function main() {
     },
   });
 
-  console.log(`Seeded ${genres.length} genres and ${sampleBooks.length} books successfully.`);
+  // Seed study spaces
+  const sampleSpaces = [
+    {
+      name: "Quiet Study Room A",
+      location: "Floor 2 — North Wing",
+      capacity: 2,
+      amenities: "Power outlets, desk lamp, sound-insulated walls",
+      description: "Focused quiet study room ideal for solo or pair study.",
+    },
+    {
+      name: "Group Collaboration Pod 1",
+      location: "Floor 3 — Commons",
+      capacity: 6,
+      amenities: 'Whiteboard, 55" display monitor, HDMI & USB-C',
+      description: "Collaborative study pod with presentation monitor.",
+    },
+    {
+      name: "Group Collaboration Pod 2",
+      location: "Floor 3 — Commons",
+      capacity: 8,
+      amenities: "Dual whiteboards, conference speaker, modular tables",
+      description: "Large team collaboration room for group projects.",
+    },
+    {
+      name: "Media & Audio Lab",
+      location: "Floor 1 — Digital Studio",
+      capacity: 4,
+      amenities: "Editing workstation, studio headphones, green screen",
+      description: "Multimedia production and audio recording workspace.",
+    },
+    {
+      name: "Research Carrel 12",
+      location: "Floor 4 — Archives",
+      capacity: 1,
+      amenities: "Individual study carrel, locker, archival lamp",
+      description: "Private silent desk near archival collections.",
+    },
+  ];
+
+  for (const space of sampleSpaces) {
+    await prisma.space.upsert({
+      where: { name: space.name },
+      update: {
+        location: space.location,
+        capacity: space.capacity,
+        amenities: space.amenities,
+        description: space.description,
+      },
+      create: space,
+    });
+  }
+
+  console.log(`Seeded ${genres.length} genres, ${sampleBooks.length} books, and ${sampleSpaces.length} spaces successfully.`);
   console.log(`Seeded librarian accounts: librarian@library.com & librarian@library.org (Password: librarian123)`);
   console.log(`Seeded patron account: patron@library.org (Password: patron123)`);
 }

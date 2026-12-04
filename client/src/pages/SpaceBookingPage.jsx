@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import {
   CalendarClock,
   MapPin,
@@ -6,47 +8,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Users,
-  Trash2,
+  XCircle,
   FileText,
+  Loader2,
 } from 'lucide-react';
-
-const LIBRARY_SPACES = [
-  {
-    id: 'quiet-study-a',
-    name: 'Quiet Study Room A',
-    floor: 'Floor 2 — North Wing',
-    capacity: 2,
-    amenities: 'Power outlets, desk lamp, sound-insulated walls',
-  },
-  {
-    id: 'collab-pod-1',
-    name: 'Group Collaboration Pod 1',
-    floor: 'Floor 3 — Commons',
-    capacity: 6,
-    amenities: 'Whiteboard, 55" display monitor, HDMI & USB-C',
-  },
-  {
-    id: 'collab-pod-2',
-    name: 'Group Collaboration Pod 2',
-    floor: 'Floor 3 — Commons',
-    capacity: 8,
-    amenities: 'Dual whiteboards, conference speaker, modular tables',
-  },
-  {
-    id: 'media-lab',
-    name: 'Media & Audio Lab',
-    floor: 'Floor 1 — Digital Studio',
-    capacity: 4,
-    amenities: 'Editing workstation, studio headphones, green screen',
-  },
-  {
-    id: 'research-carrel-12',
-    name: 'Research Carrel 12',
-    floor: 'Floor 4 — Archives',
-    capacity: 1,
-    amenities: 'Individual study carrel, locker, archival lamp',
-  },
-];
 
 function getTodayDateString() {
   const now = new Date();
@@ -56,94 +21,165 @@ function getTodayDateString() {
   return `${year}-${month}-${day}`;
 }
 
-function getBookingsStorageKey() {
-  try {
-    const rawUser = localStorage.getItem('user');
-    const user = rawUser ? JSON.parse(rawUser) : null;
-    const id = user?.email || user?.id || 'default';
-    return `spaceBookings_${id}`;
-  } catch {
-    return 'spaceBookings_default';
-  }
-}
-
-function loadSavedBookings() {
-  try {
-    const raw = localStorage.getItem(getBookingsStorageKey());
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function SpaceBookingPage() {
-  const [space, setSpace] = useState(LIBRARY_SPACES[0].id);
+  const navigate = useNavigate();
+
+  const [spaces, setSpaces] = useState([]);
+  const [spaceId, setSpaceId] = useState('');
   const [date, setDate] = useState(getTodayDateString());
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
   const [purpose, setPurpose] = useState('');
 
-  const [bookings, setBookings] = useState(loadSavedBookings);
+  const [bookings, setBookings] = useState([]);
+  const [loadingSpaces, setLoadingSpaces] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
 
-  useEffect(() => {
+  const handleAuthExpired = useCallback(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    window.dispatchEvent(new Event('auth-change'));
+    navigate('/login', { replace: true });
+  }, [navigate]);
+
+  const fetchSpacesAndBookings = useCallback(async () => {
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+    const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+
     try {
-      localStorage.setItem(getBookingsStorageKey(), JSON.stringify(bookings));
+      const spacesRes = await axios.get(`${apiUrl}/bookings/spaces`);
+      const fetchedSpaces = Array.isArray(spacesRes.data) ? spacesRes.data : [];
+      setSpaces(fetchedSpaces);
+      if (fetchedSpaces.length > 0) {
+        setSpaceId((prev) => prev || String(fetchedSpaces[0].id));
+      }
     } catch (err) {
-      console.error('Failed to save space bookings:', err);
+      console.error('Failed to fetch spaces:', err);
+    } finally {
+      setLoadingSpaces(false);
     }
-  }, [bookings]);
 
-  const selectedSpaceObj = LIBRARY_SPACES.find((s) => s.id === space) || LIBRARY_SPACES[0];
+    if (token) {
+      try {
+        const myRes = await axios.get(`${apiUrl}/bookings/my`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setBookings(Array.isArray(myRes.data) ? myRes.data : []);
+      } catch (err) {
+        if (err.response?.status === 401) {
+          handleAuthExpired();
+        }
+      }
+    }
+  }, [handleAuthExpired]);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    fetchSpacesAndBookings();
+  }, [fetchSpacesAndBookings]);
+
+  const selectedSpaceObj = spaces.find((s) => String(s.id) === String(spaceId));
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     setConfirmation(null);
 
-    if (!space) {
+    if (!spaceId) {
       setError('Please choose a study space.');
       return;
     }
-
     if (!date) {
       setError('Please select a booking date.');
       return;
     }
-
     if (!startTime || !endTime) {
       setError('Please provide both a start time and an end time.');
       return;
     }
-
     if (endTime <= startTime) {
       setError('End time must be later than the start time.');
       return;
     }
 
-    const newBooking = {
-      id: Date.now(),
-      spaceId: space,
-      spaceName: selectedSpaceObj.name,
-      floor: selectedSpaceObj.floor,
-      date,
-      startTime,
-      endTime,
-      purpose: purpose.trim(),
-      createdAt: new Date().toISOString(),
-    };
+    const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+    if (!token) {
+      navigate('/login');
+      return;
+    }
 
-    setBookings((prev) => [newBooking, ...prev]);
-    setConfirmation(
-      `Reserved ${selectedSpaceObj.name} on ${date} from ${startTime} to ${endTime}.`,
-    );
-    setPurpose('');
+    setSubmitting(true);
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+    try {
+      const res = await axios.post(
+        `${apiUrl}/bookings`,
+        {
+          spaceId: Number(spaceId),
+          date,
+          startTime,
+          endTime,
+          purpose: purpose.trim() || undefined,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      const created = res.data;
+      setBookings((prev) => [created, ...prev]);
+      setConfirmation(
+        `Reserved ${created.space?.name || selectedSpaceObj?.name || 'Space'} on ${date} from ${startTime} to ${endTime}.`,
+      );
+      setPurpose('');
+    } catch (err) {
+      if (err.response?.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      const msg = err.response?.data?.message;
+      setError(
+        Array.isArray(msg)
+          ? msg.join(', ')
+          : msg || err.message || 'Unable to reserve space.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleCancelBooking = (bookingId) => {
-    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+  const handleCancelBooking = async (bookingId) => {
+    const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+    if (!token) return;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+    try {
+      const res = await axios.patch(
+        `${apiUrl}/bookings/${bookingId}`,
+        { status: 'CANCELLED' },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? res.data : b)),
+      );
+    } catch (err) {
+      const msg = err.response?.data?.message;
+      setError(Array.isArray(msg) ? msg.join(', ') : msg || 'Failed to cancel booking.');
+    }
+  };
+
+  const formatTime = (isoStr) => {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    return d.toISOString().slice(11, 16);
+  };
+
+  const formatDate = (isoStr) => {
+    if (!isoStr) return '';
+    return new Date(isoStr).toISOString().slice(0, 10);
   };
 
   return (
@@ -158,7 +194,7 @@ export default function SpaceBookingPage() {
           Book a Library Study Space
         </h1>
         <p className="text-indigo-100 text-sm mt-2 max-w-2xl">
-          Reserve quiet study rooms, group collaboration pods, or media workstations for your upcoming session.
+          Reserve quiet study rooms, group collaboration pods, or media workstations with automatic overlap conflict protection.
         </p>
       </div>
 
@@ -199,17 +235,22 @@ export default function SpaceBookingPage() {
               <select
                 id="space"
                 name="space"
-                value={space}
-                onChange={(e) => setSpace(e.target.value)}
+                value={spaceId}
+                onChange={(e) => setSpaceId(e.target.value)}
                 required
+                disabled={loadingSpaces}
                 className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
-                {LIBRARY_SPACES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} ({item.floor} — Up to {item.capacity}{' '}
-                    {item.capacity === 1 ? 'person' : 'people'})
-                  </option>
-                ))}
+                {spaces.length === 0 ? (
+                  <option value="">Loading available spaces...</option>
+                ) : (
+                  spaces.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.location || 'Library'} — Up to {item.capacity}{' '}
+                      {item.capacity === 1 ? 'person' : 'people'})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
@@ -219,14 +260,16 @@ export default function SpaceBookingPage() {
                 <div className="flex items-center justify-between font-semibold text-indigo-900">
                   <span className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-                    {selectedSpaceObj.floor}
+                    {selectedSpaceObj.location || 'Main Building'}
                   </span>
                   <span className="flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-indigo-600" />
                     Capacity: {selectedSpaceObj.capacity}
                   </span>
                 </div>
-                <p className="text-slate-600">{selectedSpaceObj.amenities}</p>
+                {selectedSpaceObj.amenities && (
+                  <p className="text-slate-600">{selectedSpaceObj.amenities}</p>
+                )}
               </div>
             )}
 
@@ -257,7 +300,7 @@ export default function SpaceBookingPage() {
                   htmlFor="startTime"
                   className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
                 >
-                  Start Time
+                  Start Time (UTC)
                 </label>
                 <div className="relative">
                   <Clock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -278,7 +321,7 @@ export default function SpaceBookingPage() {
                   htmlFor="endTime"
                   className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
                 >
-                  End Time
+                  End Time (UTC)
                 </label>
                 <div className="relative">
                   <Clock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -319,10 +362,20 @@ export default function SpaceBookingPage() {
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors"
+              disabled={submitting || !spaceId}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-sm transition-colors"
             >
-              <CalendarClock className="w-4 h-4" />
-              Confirm Space Reservation
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Checking Availability &amp; Booking...
+                </>
+              ) : (
+                <>
+                  <CalendarClock className="w-4 h-4" />
+                  Confirm Space Reservation
+                </>
+              )}
             </button>
           </form>
         </section>
@@ -343,39 +396,63 @@ export default function SpaceBookingPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {bookings.map((booking) => (
-                <div
-                  key={booking.id}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-sm text-slate-900">{booking.spaceName}</h3>
-                      <p className="text-xs text-slate-500">{booking.floor}</p>
+              {bookings.map((booking) => {
+                const isCancelled = booking.status === 'CANCELLED';
+                return (
+                  <div
+                    key={booking.id}
+                    className={`p-4 rounded-2xl border space-y-2 ${
+                      isCancelled
+                        ? 'bg-slate-50/50 border-slate-200/60 opacity-70'
+                        : 'bg-slate-50 border-slate-200/80'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-sm text-slate-900">
+                            {booking.space?.name || `Space #${booking.spaceId}`}
+                          </h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              isCancelled
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {booking.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          {booking.space?.location || ''}
+                        </p>
+                      </div>
+                      {!isCancelled && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelBooking(booking.id)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          aria-label={`Cancel reservation for ${booking.space?.name}`}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCancelBooking(booking.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                      aria-label={`Cancel reservation for ${booking.spaceName}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-indigo-700">
-                    <span>{booking.date}</span>
-                    <span>&bull;</span>
-                    <span>
-                      {booking.startTime} &ndash; {booking.endTime}
-                    </span>
-                  </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-indigo-700">
+                      <span>{formatDate(booking.date)}</span>
+                      <span>&bull;</span>
+                      <span>
+                        {formatTime(booking.startTime)} &ndash; {formatTime(booking.endTime)} UTC
+                      </span>
+                    </div>
 
-                  {booking.purpose && (
-                    <p className="text-xs text-slate-600 italic">&ldquo;{booking.purpose}&rdquo;</p>
-                  )}
-                </div>
-              ))}
+                    {booking.purpose && (
+                      <p className="text-xs text-slate-600 italic">&ldquo;{booking.purpose}&rdquo;</p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -383,4 +460,3 @@ export default function SpaceBookingPage() {
     </div>
   );
 }
-

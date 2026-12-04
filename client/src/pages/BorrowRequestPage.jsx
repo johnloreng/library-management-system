@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -9,6 +9,7 @@ import {
   Bookmark,
   Trash2,
   Loader2,
+  Clock,
 } from 'lucide-react';
 import { useReadingList } from '../context/ReadingListContext';
 
@@ -20,6 +21,14 @@ function getTodayDateString() {
   return `${year}-${month}-${day}`;
 }
 
+const STATUS_BADGE = {
+  PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
+  APPROVED: 'bg-sky-50 text-sky-800 border-sky-200',
+  BORROWED: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  RETURNED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-800 border-rose-200',
+};
+
 export default function BorrowRequestPage() {
   const navigate = useNavigate();
   const { items, removeBook, clearList } = useReadingList();
@@ -29,7 +38,42 @@ export default function BorrowRequestPage() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedRequest, setSubmittedRequest] = useState(null);
+  const [myRequests, setMyRequests] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState(null);
+
+  const handleAuthExpired = useCallback(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    window.dispatchEvent(new Event('auth-change'));
+    navigate('/login', { replace: true });
+  }, [navigate]);
+
+  const fetchMyRequests = useCallback(async () => {
+    const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+    if (!token) return;
+
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+    setLoadingHistory(true);
+    try {
+      const res = await axios.get(`${apiUrl}/borrow-requests/my`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setMyRequests(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        handleAuthExpired();
+      }
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [handleAuthExpired]);
+
+  useEffect(() => {
+    fetchMyRequests();
+  }, [fetchMyRequests]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,76 +97,46 @@ export default function BorrowRequestPage() {
 
     setSubmitting(true);
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-    const borrowedBooks = [];
-    const failedBooks = [];
 
     try {
-      for (const book of items) {
-        try {
-          const res = await axios.post(
-            `${apiUrl}/books/${book.id}/borrow`,
-            {},
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-            },
-          );
-          borrowedBooks.push(res.data || book);
-        } catch (err) {
-          if (err.response?.status === 401) {
-            localStorage.removeItem('token');
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
-            localStorage.removeItem('user');
-            window.dispatchEvent(new Event('auth-change'));
-            navigate('/login', { replace: true });
-            return;
-          }
-          const reason = err.response?.data?.message || err.message || 'Unavailable';
-          failedBooks.push(`${book.title} (${reason})`);
-        }
-      }
-
-      if (borrowedBooks.length > 0) {
-        const requestSummary = {
-          id: Date.now(),
-          books: borrowedBooks,
+      const res = await axios.post(
+        `${apiUrl}/borrow-requests`,
+        {
+          bookIds: items.map((b) => b.id),
           pickupDate,
           loanDays: Number(loanDays),
-          notes: notes.trim(),
-          submittedAt: new Date().toISOString(),
-        };
+          notes: notes.trim() || undefined,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
-        try {
-          const existingRaw = localStorage.getItem('borrowRequests');
-          const existing = existingRaw ? JSON.parse(existingRaw) : [];
-          const next = Array.isArray(existing) ? [requestSummary, ...existing] : [requestSummary];
-          localStorage.setItem('borrowRequests', JSON.stringify(next));
-        } catch {
-          // ignore storage errors
-        }
-
-        setSubmittedRequest(requestSummary);
-        for (const b of borrowedBooks) {
-          removeBook(b.id);
-        }
-        if (failedBooks.length === 0) {
-          clearList();
-          setNotes('');
-        }
+      const createdCount = res.data?.count ?? items.length;
+      setSubmittedRequest({
+        count: createdCount,
+        pickupDate,
+        loanDays: Number(loanDays),
+      });
+      clearList();
+      setNotes('');
+      await fetchMyRequests();
+    } catch (err) {
+      if (err.response?.status === 401) {
+        handleAuthExpired();
+        return;
       }
-
-      if (failedBooks.length > 0) {
-        setError(`Could not borrow: ${failedBooks.join('; ')}`);
-      }
+      const msg = err.response?.data?.message;
+      setError(Array.isArray(msg) ? msg.join(', ') : msg || err.message || 'Borrow request failed.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-8">
       <div className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-indigo-900 rounded-3xl p-8 text-white shadow-lg">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-indigo-100 mb-3">
           <BookCheck className="w-4 h-4" />
@@ -132,7 +146,7 @@ export default function BorrowRequestPage() {
           Submit a Book Borrow Request
         </h1>
         <p className="text-indigo-100 text-sm mt-2 max-w-2xl">
-          Confirm pickup details for the books in your reading list.
+          Create a tracked borrow request from your reading list. Librarians review and track due dates and returns.
         </p>
       </div>
 
@@ -143,11 +157,11 @@ export default function BorrowRequestPage() {
         >
           <div className="flex items-center gap-2 font-bold text-base">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span>Borrow Request Confirmed!</span>
+            <span>Borrow Request Submitted!</span>
           </div>
           <p className="text-sm text-emerald-800">
-            Borrowed {submittedRequest.books.length}{' '}
-            {submittedRequest.books.length === 1 ? 'book' : 'books'} for pickup on{' '}
+            Submitted {submittedRequest.count}{' '}
+            {submittedRequest.count === 1 ? 'book request' : 'book requests'} for pickup on{' '}
             <strong>{submittedRequest.pickupDate}</strong> ({submittedRequest.loanDays}-day loan period).
           </p>
           <div className="pt-2">
@@ -299,6 +313,58 @@ export default function BorrowRequestPage() {
           </form>
         </section>
       </div>
+
+      {/* User's Submitted Borrow Requests History */}
+      <section className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <Clock className="w-5 h-5 text-indigo-600" />
+            <span>Your Borrow Requests ({myRequests.length})</span>
+          </h2>
+        </div>
+
+        {loadingHistory ? (
+          <div className="py-6 text-center text-sm text-slate-400">Loading your requests...</div>
+        ) : myRequests.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+            You have not submitted any borrow requests yet.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {myRequests.map((req) => (
+              <div
+                key={req.id}
+                className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-slate-900">
+                      {req.book?.title || `Book #${req.bookId}`}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                        STATUS_BADGE[req.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {req.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Due: {new Date(req.dueDate).toLocaleDateString()}
+                    {req.returnedAt && ` • Returned: ${new Date(req.returnedAt).toLocaleDateString()}`}
+                  </p>
+                </div>
+
+                {req.fineAmount > 0 && (
+                  <span className="px-3 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold self-start sm:self-center">
+                    Late Fine: ${req.fineAmount.toFixed(2)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// App.jsx: Wraps routes in <ReadingListProvider> and configures public and protected routes
+// App.jsx: Wraps routes in <ReadingListProvider> and configures public, protected, and librarian admin routes
 import { Routes, Route } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import { ReadingListProvider } from './context/ReadingListContext';
@@ -11,6 +11,8 @@ import RegisterPage from './pages/RegisterPage';
 import ReadingListPage from './pages/ReadingListPage';
 import BorrowRequestPage from './pages/BorrowRequestPage';
 import SpaceBookingPage from './pages/SpaceBookingPage';
+import AdminBorrowRequestsPage from './pages/AdminBorrowRequestsPage';
+import AdminBookingsPage from './pages/AdminBookingsPage';
 
 const currentYear = new Date().getFullYear();
 
@@ -50,6 +52,22 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <SpaceBookingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/borrow-requests"
+              element={
+                <ProtectedRoute requiredRole="LIBRARIAN">
+                  <AdminBorrowRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/bookings"
+              element={
+                <ProtectedRoute requiredRole="LIBRARIAN">
+                  <AdminBookingsPage />
                 </ProtectedRoute>
               }
             />
