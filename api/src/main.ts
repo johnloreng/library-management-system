@@ -20,7 +20,7 @@ async function bootstrap() {
 
   // Root portal and health endpoints
   const httpAdapter = app.getHttpAdapter();
-  const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
+  const htmlPath = path.join(process.cwd(), 'public', 'index.html');
 
   const servePortal = (req: { headers: { accept?: string } }, res: { send: (html: string) => void; json: (o: object) => void; setHeader: (k: string, v: string) => void }) => {
     if (req.headers.accept?.includes('application/json')) {
@@ -47,8 +47,8 @@ async function bootstrap() {
   httpAdapter.get('/login', servePortal);
 
   const port = process.env.PORT ?? 3000;
-  await app.listen(port);
-  console.log(`Library API running on http://localhost:${port}`);
+  await app.listen(port, '0.0.0.0');
+  console.log(`Library API running on http://0.0.0.0:${port}`);
 }
 
 bootstrap();

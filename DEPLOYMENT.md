@@ -28,11 +28,11 @@ A root [`render.yaml`](./render.yaml) Blueprint is included to provision both th
    - **Root Directory:** `api`
    - **Build Command:**
      ```sh
-     npm ci && npx prisma generate && npm run build
+     npm ci --include=dev && npx prisma generate && npm run build
      ```
    - **Start Command:**
      ```sh
-     npx prisma migrate deploy && npm run db:seed && npm run start
+     npx prisma migrate deploy && node dist/prisma/seed.js && npm run start
      ```
 3. **Configure Environment Variables** in Render:
    - `DATABASE_URL` — PostgreSQL connection URL (`postgresql://user:pass@host:5432/library_db?schema=public`)

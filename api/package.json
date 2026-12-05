@@ -2,10 +2,13 @@
   "name": "library-management-api",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/src/main.js",
-    "start:prod": "npx prisma migrate deploy && node dist/src/main.js",
+    "start:prod": "npx prisma migrate deploy && node dist/prisma/seed.js && node dist/src/main.js",
     "start:dev": "ts-node src/main.ts",
     "test": "tsx src/test-app.ts",
     "test:unit": "jest",

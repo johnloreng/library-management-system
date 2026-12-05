@@ -10,8 +10,8 @@ services:
     runtime: node
     plan: free
     rootDir: api
-    buildCommand: npm ci && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm run db:seed && npm run start
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && node dist/prisma/seed.js && npm run start
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -23,4 +23,3 @@ services:
         generateValue: true
       - key: NODE_ENV
         value: production
-
