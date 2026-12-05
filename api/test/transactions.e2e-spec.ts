@@ -40,16 +40,12 @@ describe('Borrow Requests, Fine Calculation & Space Booking Conflicts (e2e)', ()
     patronToken = patronRes.body.accessToken;
     createdUserIds.push(patronRes.body.user.id);
 
+    // Use a librarian account provisioned by the trusted database seed.
     const libRes = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({
-        email: `e2e_tx_lib_${Date.now()}@library.test`,
-        password: 'password123',
-        role: 'LIBRARIAN',
-      })
-      .expect(201);
+      .post('/auth/login')
+      .send({ email: 'librarian@library.org', password: 'librarian123' })
+      .expect(200);
     librarianToken = libRes.body.accessToken;
-    createdUserIds.push(libRes.body.user.id);
 
     const booksRes = await request(app.getHttpServer()).get('/books').expect(200);
     sampleBookId = booksRes.body[0].id;
