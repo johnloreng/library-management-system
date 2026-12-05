@@ -41,14 +41,12 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
     patronToken = regRes.body.accessToken;
     createdUserIds.push(regRes.body.user.id);
 
-    // Register a fresh librarian account to avoid hitting /auth/login rate limits
-    const libEmail = `e2e_books_lib_${Date.now()}@library.test`;
-    const libRegRes = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: libEmail, password: 'password123', role: 'LIBRARIAN' })
-      .expect(201);
-    librarianToken = libRegRes.body.accessToken;
-    createdUserIds.push(libRegRes.body.user.id);
+    // Authenticate with a librarian account created by the trusted database seed.
+    const libLoginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'librarian@library.com', password: 'librarian123' })
+      .expect(200);
+    librarianToken = libLoginRes.body.accessToken;
 
     const genresRes = await request(app.getHttpServer()).get('/genres').expect(200);
     genreId = genresRes.body[0].id;
@@ -67,6 +65,19 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
       });
     }
     await app.close();
+  });
+
+  it('rejects attempts to assign a privileged role during public registration', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({
+        email: `e2e_role_escalation_${Date.now()}@library.test`,
+        password: 'password123',
+        role: 'LIBRARIAN',
+      })
+      .expect(400);
+
+    expect(response.body.message).toContain('property role should not exist');
   });
 
   it('GET /books returns catalog books and supports search & pagination', async () => {
