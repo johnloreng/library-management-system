@@ -10,8 +10,8 @@ A full-stack **Library Management System** built with **NestJS**, **Prisma**, **
 
 > Deployment instructions and production configuration (`render.yaml` & `client/vercel.json`) are documented in [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 
-- **Frontend (Vercel):** `<Add your deployed Vercel URL after connecting the repo>`
-- **Backend API (Render):** `<Add your deployed Render URL after applying render.yaml>`
+- **Frontend (Vercel):** https://library-management-system-omega-sepia-25.vercel.app/
+- **Backend API (Render):** https://library-management-api-8yfk.onrender.com
 - **Local Development:** Frontend `http://localhost:5173` &bull; Backend API `http://localhost:3000`
 
 ---

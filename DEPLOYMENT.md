@@ -13,8 +13,8 @@ This document details the production deployment setup, environment configuration
 | **CI Verification** | `.github/workflows/` | GitHub Actions + PostgreSQL 16 | **GitHub Actions** | [`deploy.yml`](./.github/workflows/deploy.yml) |
 
 > **Live Deployed URLs:**
-> - **Frontend URL:** `<Add your Vercel deployment URL, e.g. https://library-management-client.vercel.app>`
-> - **Backend API URL:** `<Add your Render service URL, e.g. https://library-management-api.onrender.com>`
+> - **Frontend URL:** https://library-management-system-omega-sepia-25.vercel.app/
+> - **Backend API URL:** https://library-management-api-8yfk.onrender.com
 
 ---
 
@@ -52,7 +52,7 @@ A root [`render.yaml`](./render.yaml) Blueprint is included to provision both th
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
 2. Add the required Environment Variable in Vercel Project Settings:
-   - `VITE_API_URL` = `<YOUR_DEPLOYED_RENDER_API_URL>` (no trailing slash, e.g. `https://library-management-api.onrender.com`)
+   - `VITE_API_URL` = `https://library-management-api-8yfk.onrender.com` (no trailing slash)
 3. **SPA Routing Fallback (`client/vercel.json`):**
    React Router handles client-side routes (`/books/:id`, `/login`, `/reading-list`, `/book-space`, `/admin/books`, etc.). [`client/vercel.json`](./client/vercel.json) rewrites all incoming paths to `/index.html` so direct page reloads do not return 404.
 4. Update `client/.env` if testing against a staging/production backend locally, keeping `VITE_API_URL=http://localhost:3000` as the default local configuration.
