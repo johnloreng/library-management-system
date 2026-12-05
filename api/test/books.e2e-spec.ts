@@ -46,7 +46,7 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
     const libLoginRes = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email: 'librarian@library.com', password: 'librarian123' })
-      .expect(201);
+      .expect(200);
     librarianToken = libLoginRes.body.accessToken;
 
     const genresRes = await request(app.getHttpServer()).get('/genres').expect(200);
@@ -71,11 +71,12 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
   it('prevents public registration from assigning the LIBRARIAN role', async () => {
     const email = `e2e_role_escalation_${Date.now()}@library.test`;
 
-    await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .post('/auth/register')
       .send({ email, password: 'password123', role: 'LIBRARIAN' })
       .expect(400);
 
+    expect(response.body.message).toContain('property role should not exist');
     const user = await prisma.user.findUnique({ where: { email } });
     expect(user).toBeNull();
   });
