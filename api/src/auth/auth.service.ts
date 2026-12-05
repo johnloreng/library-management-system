@@ -30,7 +30,7 @@ export class AuthService {
       data: {
         email: dto.email.toLowerCase(),
         password: hashedPassword,
-        role: dto.role || Role.PATRON,
+        role: Role.PATRON,
       },
       select: {
         id: true,
@@ -122,4 +122,3 @@ export class AuthService {
     };
   }
 }
-

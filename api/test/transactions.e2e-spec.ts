@@ -41,15 +41,10 @@ describe('Borrow Requests, Fine Calculation & Space Booking Conflicts (e2e)', ()
     createdUserIds.push(patronRes.body.user.id);
 
     const libRes = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({
-        email: `e2e_tx_lib_${Date.now()}@library.test`,
-        password: 'password123',
-        role: 'LIBRARIAN',
-      })
+      .post('/auth/login')
+      .send({ email: 'librarian@library.com', password: 'librarian123' })
       .expect(201);
     librarianToken = libRes.body.accessToken;
-    createdUserIds.push(libRes.body.user.id);
 
     const booksRes = await request(app.getHttpServer()).get('/books').expect(200);
     sampleBookId = booksRes.body[0].id;
@@ -181,4 +176,3 @@ describe('Borrow Requests, Fine Calculation & Space Booking Conflicts (e2e)', ()
     expect(Array.isArray(adminBookings.body)).toBe(true);
   });
 });
-

@@ -38,17 +38,16 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
       .post('/auth/register')
       .send({ email: patronEmail, password: 'password123' })
       .expect(201);
+    expect(regRes.body.user.role).toBe('PATRON');
     patronToken = regRes.body.accessToken;
     createdUserIds.push(regRes.body.user.id);
 
-    // Register a fresh librarian account to avoid hitting /auth/login rate limits
-    const libEmail = `e2e_books_lib_${Date.now()}@library.test`;
-    const libRegRes = await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email: libEmail, password: 'password123', role: 'LIBRARIAN' })
+    // Use the seeded librarian account for protected librarian operations
+    const libLoginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'librarian@library.com', password: 'librarian123' })
       .expect(201);
-    librarianToken = libRegRes.body.accessToken;
-    createdUserIds.push(libRegRes.body.user.id);
+    librarianToken = libLoginRes.body.accessToken;
 
     const genresRes = await request(app.getHttpServer()).get('/genres').expect(200);
     genreId = genresRes.body[0].id;
@@ -67,6 +66,18 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
       });
     }
     await app.close();
+  });
+
+  it('prevents public registration from assigning the LIBRARIAN role', async () => {
+    const email = `e2e_role_escalation_${Date.now()}@library.test`;
+
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ email, password: 'password123', role: 'LIBRARIAN' })
+      .expect(400);
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    expect(user).toBeNull();
   });
 
   it('GET /books returns catalog books and supports search & pagination', async () => {
@@ -162,4 +173,3 @@ describe('Books, RolesGuard & Reviews (e2e)', () => {
     createdBookId = null;
   });
 });
-
