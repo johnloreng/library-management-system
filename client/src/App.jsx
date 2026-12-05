@@ -13,6 +13,7 @@ import BorrowRequestPage from './pages/BorrowRequestPage';
 import SpaceBookingPage from './pages/SpaceBookingPage';
 import AdminBorrowRequestsPage from './pages/AdminBorrowRequestsPage';
 import AdminBookingsPage from './pages/AdminBookingsPage';
+import AdminBooks from './pages/admin/AdminBooks';
 
 const currentYear = new Date().getFullYear();
 
@@ -52,6 +53,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <SpaceBookingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/books"
+              element={
+                <ProtectedRoute requiredRole="LIBRARIAN">
+                  <AdminBooks />
                 </ProtectedRoute>
               }
             />

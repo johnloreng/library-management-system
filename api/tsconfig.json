@@ -11,7 +11,7 @@
     "outDir": "dist",
     "noEmit": false
   },
-  "include": ["prisma/**/*.ts", "src/**/*.ts"],
+  "include": ["prisma/**/*.ts", "src/**/*.ts", "test/**/*.ts"],
   "ts-node": {
     "transpileOnly": false,
     "files": true

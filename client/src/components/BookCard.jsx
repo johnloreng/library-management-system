@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, User, Tag, CheckCircle2, AlertCircle, Bookmark, BookmarkCheck } from 'lucide-react';
+import { BookOpen, User, Tag, CheckCircle2, AlertCircle, Bookmark, BookmarkCheck, Star } from 'lucide-react';
 import { useReadingList } from '../context/ReadingListContext';
 
 export default function BookCard({ book }) {
@@ -9,6 +9,11 @@ export default function BookCard({ book }) {
 
   const isAvailable = book.availableCopies > 0;
   const saved = isInReadingList(book.id);
+  const reviews = Array.isArray(book.reviews) ? book.reviews : [];
+  const averageRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / reviews.length).toFixed(1)
+      : null;
 
   const handleToggleReadingList = () => {
     if (saved) {
@@ -69,10 +74,18 @@ export default function BookCard({ book }) {
 
       {/* Content */}
       <div className="flex flex-col flex-grow p-5">
-        {/* Genre tag */}
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-indigo-600">
-          <Tag className="w-3.5 h-3.5" />
-          <span>{book.genre?.name || 'Uncategorized'}</span>
+        {/* Genre tag & Star Rating */}
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs font-medium text-indigo-600">
+          <div className="flex items-center gap-1.5">
+            <Tag className="w-3.5 h-3.5" />
+            <span>{book.genre?.name || 'Uncategorized'}</span>
+          </div>
+          {averageRating && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">
+              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+              {averageRating}
+            </span>
+          )}
         </div>
 
         {/* Title */}

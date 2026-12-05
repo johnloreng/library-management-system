@@ -72,5 +72,6 @@ jobs:
           JWT_REFRESH_SECRET: ci-test-refresh-secret-key-32chars
         run: |
           npm run test:unit
+          npm run test:e2e
           npm run test
           npm run test:auth

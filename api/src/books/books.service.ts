@@ -3,12 +3,14 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBookDto } from './dto/create-book.dto';
 import { UpdateBookDto } from './dto/update-book.dto';
 import { QueryBooksDto } from './dto/query-books.dto';
-import { Prisma } from '@prisma/client';
+import { CreateReviewDto } from './dto/create-review.dto';
+import { Prisma, Role } from '@prisma/client';
 
 @Injectable()
 export class BooksService {
@@ -44,6 +46,7 @@ export class BooksService {
       take,
       include: {
         genre: true,
+        reviews: { select: { rating: true } },
         _count: { select: { reviews: true } },
       },
       orderBy: { title: 'asc' },
@@ -131,5 +134,50 @@ export class BooksService {
       data: { availableCopies: { increment: 1 } },
       include: { genre: true },
     });
+  }
+
+  /** Create or update an authenticated patron's review & star rating for a book */
+  async upsertReview(bookId: number, userId: number, dto: CreateReviewDto) {
+    await this.findOne(bookId);
+
+    return this.prisma.review.upsert({
+      where: {
+        bookId_userId: { bookId, userId },
+      },
+      update: {
+        rating: dto.rating,
+        comment: dto.comment?.trim() || null,
+      },
+      create: {
+        bookId,
+        userId,
+        rating: dto.rating,
+        comment: dto.comment?.trim() || null,
+      },
+      include: {
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+  }
+
+  /** Delete a review (allowed for review owner or LIBRARIAN) */
+  async removeReview(
+    bookId: number,
+    reviewId: number,
+    user: { id: number; role: Role },
+  ) {
+    const review = await this.prisma.review.findUnique({
+      where: { id: reviewId },
+    });
+
+    if (!review || review.bookId !== bookId) {
+      throw new NotFoundException(`Review #${reviewId} for book #${bookId} not found`);
+    }
+
+    if (review.userId !== user.id && user.role !== Role.LIBRARIAN) {
+      throw new ForbiddenException('You can only delete your own review');
+    }
+
+    return this.prisma.review.delete({ where: { id: reviewId } });
   }
 }

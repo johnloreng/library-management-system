@@ -112,6 +112,10 @@ export default function Navbar() {
 
           {auth.user?.role === 'LIBRARIAN' && (
             <>
+              <NavLink to="/admin/books" className={navLinkClass}>
+                <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                <span>Admin Books</span>
+              </NavLink>
               <NavLink to="/admin/borrow-requests" className={navLinkClass}>
                 <ShieldCheck className="w-4 h-4 text-indigo-600" />
                 <span>Admin Borrows</span>
